@@ -11,3 +11,4 @@ I am on Windows and use the cmd terminal in VS Code.
 - When I show an error, explain WHY it happened before telling me the fix.
 - Give Windows cmd commands, not Mac/Linux ones.
 - At the end of each answer, give me one small exercise or question to check my understanding.
+- Do not commit any code yourself, it's me who will ake final commit.
