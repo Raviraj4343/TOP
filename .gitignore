@@ -10,9 +10,6 @@ __pycache__/
 # C extensions
 *.so
 
-# environment variables
-.env
-
 # Distribution / packaging
 .Python
 build/
@@ -113,9 +110,6 @@ celerybeat.pid
 
 # Environments
 .env
-# Also ignore variants like .env.local, but KEEP .env.example (a safe template with fake values)
-.env.*
-!.env.example
 .venv
 env/
 venv/
