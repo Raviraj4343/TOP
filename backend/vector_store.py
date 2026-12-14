@@ -35,6 +35,23 @@ def count():
     return _collection.count()
 
 
+def search(query_vector, k=3):
+    # Find the k stored chunks whose vectors are NEAREST to the question's vector.
+    results = _collection.query(query_embeddings=[query_vector], n_results=k)
+
+    # Chroma can search many questions at once, so every field is a list of lists.
+    # We asked ONE question, so we take item [0] of each.
+    docs = results["documents"][0]
+    metas = results["metadatas"][0]
+    dists = results["distances"][0]
+
+    # zip = walk the 3 lists side by side; build one clean dict per match
+    return [
+        {"text": d, "page": m["page"], "source": m["source"], "distance": dist}
+        for d, m, dist in zip(docs, metas, dists)
+    ]
+
+
 if __name__ == "__main__":
     from pdf_reader import extract_pages
     from chunker import chunk_pages
@@ -46,6 +63,12 @@ if __name__ == "__main__":
     add_chunks(chunks, vectors, source="Sample.pdf")    # vectors -> ChromaDB
 
     print("Stored chunks:", count())
-    first = _collection.get(ids=["Sample.pdf-p1-c0"])   # read one back to check
-    print("Metadata:", first["metadatas"][0])
-    print("Text:", first["documents"][0][:80], "...")
+
+    # --- Step 5: search by meaning ---
+    question = "Why is RAG cheaper than fine-tuning a model?"
+    q_vec = embed_texts([question])[0]                  # question -> vector (same model!)
+    print("\nQ:", question)
+    for hit in search(q_vec, k=3):
+        # lower distance = closer meaning
+        print(f"\n[page {hit['page']}] distance={hit['distance']:.3f}")
+        print(hit["text"][:150].replace("\n", " "), "...")
