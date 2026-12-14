@@ -65,7 +65,7 @@ if __name__ == "__main__":
     print("Stored chunks:", count())
 
     # --- Step 5: search by meaning ---
-    question = "Why is RAG cheaper than fine-tuning a model?"
+    question = "What is the closed-book vs open-book exam analogy?"
     q_vec = embed_texts([question])[0]                  # question -> vector (same model!)
     print("\nQ:", question)
     for hit in search(q_vec, k=3):
