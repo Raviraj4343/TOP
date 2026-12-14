@@ -1,4 +1,5 @@
 from embeddings import embed_texts
+from llm import ask_llm
 from vector_store import search
 
 
@@ -24,7 +25,14 @@ def build_prompt(question, hits):
     )
 
 
+def answer(question):
+    # G in RAG: the full pipeline in 3 lines -> Retrieve, Augment, Generate
+    hits = retrieve(question)
+    prompt = build_prompt(question, hits)
+    return ask_llm(prompt)
+
+
 if __name__ == "__main__":
     question = "What is the closed-book vs open-book exam analogy?"
-    hits = retrieve(question)
-    print(build_prompt(question, hits))  # this exact text will be sent to the LLM next step
+    print("Q:", question)
+    print("A:", answer(question))
