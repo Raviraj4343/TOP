@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chat with your documents</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="chat">
+    <h1>Chat with your documents</h1>
+
+    <!-- Messages (your questions + answers) get added here by script.js -->
+    <div id="messages"></div>
+
+    <!-- A <form> lets Enter key submit too; script.js stops the page reload -->
+    <form id="ask-form">
+      <input id="question" type="text" placeholder="Ask something about your documents..." required>
+      <button type="submit">Ask</button>
+    </form>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>

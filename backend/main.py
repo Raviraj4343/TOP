@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from file_reader import ALLOWED_EXTENSIONS
@@ -51,3 +52,10 @@ def upload(file: Annotated[UploadFile, File()]):  # like multer's upload.single(
 
     chunks = ingest_file(str(save_path), source=filename)  # read -> chunk -> embed -> store
     return {"filename": filename, "chunks_stored": chunks}
+
+
+# Serve the chat page (TOP/frontend) at "/" -> like app.use(express.static("frontend")).
+# html=True makes "/" return index.html. Keep this LAST: it catches every URL,
+# so routes defined above (/ask, /upload, /health) must be matched first.
+FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
+app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
