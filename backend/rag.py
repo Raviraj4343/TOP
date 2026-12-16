@@ -1,6 +1,16 @@
+from chunker import chunk_pages
 from embeddings import embed_texts
 from llm import ask_llm
-from vector_store import search
+from pdf_reader import extract_pages
+from vector_store import add_chunks, search
+
+
+def ingest_pdf(pdf_path, source):
+    # Steps 1-4 in one go: PDF -> pages -> chunks -> vectors -> ChromaDB
+    chunks = chunk_pages(extract_pages(pdf_path))
+    vectors = embed_texts([c["text"] for c in chunks])
+    add_chunks(chunks, vectors, source=source)
+    return len(chunks)  # handy to show the user how much was stored
 
 
 def retrieve(question, k=3):
