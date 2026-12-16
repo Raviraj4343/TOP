@@ -1,13 +1,13 @@
 from chunker import chunk_pages
 from embeddings import embed_texts
 from llm import ask_llm
-from pdf_reader import extract_pages
+from file_reader import extract_document
 from vector_store import add_chunks, search
 
 
-def ingest_pdf(pdf_path, source):
-    # Steps 1-4 in one go: PDF -> pages -> chunks -> vectors -> ChromaDB
-    chunks = chunk_pages(extract_pages(pdf_path))
+def ingest_file(file_path, source):
+    # Steps 1-4 in one go: file (pdf/txt/docx) -> pages -> chunks -> vectors -> ChromaDB
+    chunks = chunk_pages(extract_document(file_path))
     vectors = embed_texts([c["text"] for c in chunks])
     add_chunks(chunks, vectors, source=source)
     return len(chunks)  # handy to show the user how much was stored
@@ -22,13 +22,14 @@ def retrieve(question, k=3):
 def build_prompt(question, hits):
     # A in RAG: "augment" the question with the retrieved chunks.
     # Each chunk is labelled with its page so the LLM can cite it.
-    context = "\n\n".join(f"[Page {h['page']}]\n{h['text']}" for h in hits)
+    # Label = file name + page, e.g. [Sample.pdf, page 1] or [notes.txt, page 1]
+    context = "\n\n".join(f"[{h['source']}, page {h['page']}]\n{h['text']}" for h in hits)
 
-    # Clear rules stop the LLM from guessing (hallucinating) outside the PDF.
+    # Clear rules stop the LLM from guessing (hallucinating) outside the documents.
     return (
         "Answer the question using ONLY the context below.\n"
-        "If the answer is not in the context, say \"I don't know based on this PDF.\"\n"
-        "Mention the page number(s) you used.\n\n"
+        "If the answer is not in the context, say \"I don't know based on these documents.\"\n"
+        "Mention the source file you used (and the page number for PDFs).\n\n"
         f"Context:\n{context}\n\n"
         f"Question: {question}\n"
         "Answer:"

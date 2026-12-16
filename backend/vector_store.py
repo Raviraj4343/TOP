@@ -53,7 +53,7 @@ def search(query_vector, k=3):
 
 
 if __name__ == "__main__":
-    from pdf_reader import extract_pages
+    from file_reader import extract_pages
     from chunker import chunk_pages
     from embeddings import embed_texts
 

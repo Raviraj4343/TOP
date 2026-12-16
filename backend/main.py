@@ -5,7 +5,8 @@ from typing import Annotated
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from pydantic import BaseModel
 
-from rag import answer, ingest_pdf
+from file_reader import ALLOWED_EXTENSIONS
+from rag import answer, ingest_file
 
 # Like `const app = express()` in Node.
 app = FastAPI(title="Chat with PDF")
@@ -36,13 +37,17 @@ def ask(req: AskRequest):
 def upload(file: Annotated[UploadFile, File()]):  # like multer's upload.single("file") in Express
     # .name keeps only "report.pdf" from a sneaky name like "../../evil.pdf" (safety)
     filename = Path(file.filename).name
-    if not filename.lower().endswith(".pdf"):
-        raise HTTPException(status_code=400, detail="Only PDF files are allowed")  # 400 = client's fault
+    # endswith() accepts a TUPLE -> True if the name ends with ANY of them
+    if not filename.lower().endswith(ALLOWED_EXTENSIONS):
+        raise HTTPException(  # 400 = client's fault
+            status_code=400,
+            detail=f"Only these file types are allowed: {', '.join(ALLOWED_EXTENSIONS)}",
+        )
 
     # Save the uploaded bytes to data/uploads/<filename>
     save_path = UPLOAD_DIR / filename
-    with open(save_path, "wb") as out:  # "wb" = write binary (PDFs aren't plain text)
+    with open(save_path, "wb") as out:  # "wb" = write binary (PDF/DOCX aren't plain text)
         shutil.copyfileobj(file.file, out)
 
-    chunks = ingest_pdf(str(save_path), source=filename)  # read -> chunk -> embed -> store
+    chunks = ingest_file(str(save_path), source=filename)  # read -> chunk -> embed -> store
     return {"filename": filename, "chunks_stored": chunks}
