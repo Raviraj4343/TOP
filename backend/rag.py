@@ -4,6 +4,13 @@ from llm import ask_llm
 from file_reader import extract_document
 from vector_store import add_chunks, delete_source, search
 
+# Chunks FURTHER than this from the question are treated as "not related" and dropped.
+# Measured on our data: on-topic questions scored ~0.5-1.4, off-topic ones 1.7+.
+# Lower = stricter (fewer, closer chunks); higher = looser. Re-check if you change the embedding model!
+MAX_DISTANCE = 1.5
+
+NOT_FOUND = "I don't know based on these documents."
+
 
 def ingest_file(file_path, source):
     # Steps 1-4 in one go: file (pdf/txt/docx/pptx) -> pages -> chunks -> vectors -> ChromaDB
@@ -27,7 +34,9 @@ def retrieve(question, k=3, source=None):
     # R in RAG: question -> vector -> nearest k chunks from ChromaDB
     # source=None -> all files, or a file name to search only that file
     q_vec = embed_texts([question])[0]
-    return search(q_vec, k=k, source=source)
+    hits = search(q_vec, k=k, source=source)
+    # search() ALWAYS returns k chunks, even unrelated ones -> keep only the close ones
+    return [h for h in hits if h["distance"] <= MAX_DISTANCE]  # like hits.filter(...) in JS
 
 
 def build_prompt(question, hits):
@@ -44,7 +53,7 @@ def build_prompt(question, hits):
     # Clear rules stop the LLM from guessing (hallucinating) outside the documents.
     return (
         "Answer the question using ONLY the context below.\n"
-        "If the answer is not in the context, say \"I don't know based on these documents.\"\n"
+        f"If the answer is not in the context, say \"{NOT_FOUND}\"\n"
         "Mention the source file you used (and the page number for PDFs, slide number for PPTX).\n\n"
         f"Context:\n{context}\n\n"
         f"Question: {question}\n"
@@ -55,6 +64,8 @@ def build_prompt(question, hits):
 def answer(question, source=None):
     # G in RAG: the full pipeline in 3 lines -> Retrieve, Augment, Generate
     hits = retrieve(question, source=source)
+    if not hits:  # nothing relevant found -> don't spend an LLM call (faster + saves quota)
+        return NOT_FOUND
     prompt = build_prompt(question, hits)
     return ask_llm(prompt)
 
