@@ -8,6 +8,11 @@ from vector_store import add_chunks, delete_source, search
 def ingest_file(file_path, source):
     # Steps 1-4 in one go: file (pdf/txt/docx/pptx) -> pages -> chunks -> vectors -> ChromaDB
     chunks = chunk_pages(extract_document(file_path))
+    if not chunks:  # e.g. a scanned PDF: pages are pictures, there is no text layer to read
+        raise ValueError(
+            "No readable text found in this file. If it's a scanned document "
+            "(photos of pages), it would need OCR, which isn't supported yet."
+        )
     vectors = embed_texts([c["text"] for c in chunks])
 
     # Re-upload of the same file name: remove the OLD version's chunks first,

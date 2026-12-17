@@ -85,12 +85,27 @@ def upload(file: Annotated[UploadFile, File()]):  # like multer's upload.single(
             detail=f"Only these file types are allowed: {', '.join(ALLOWED_EXTENSIONS)}",
         )
 
-    # Save the uploaded bytes to data/uploads/<filename>
+    # Save to a TEMPORARY name first, so a broken re-upload can't overwrite a good file.
+    # (keeps the extension, e.g. ".tmp-notes.pdf", so the right reader is still chosen)
     save_path = UPLOAD_DIR / filename
-    with open(save_path, "wb") as out:  # "wb" = write binary (PDF/DOCX aren't plain text)
+    tmp_path = UPLOAD_DIR / f".tmp-{filename}"
+    with open(tmp_path, "wb") as out:  # "wb" = write binary (PDF/DOCX aren't plain text)
         shutil.copyfileobj(file.file, out)
 
-    chunks = ingest_file(str(save_path), source=filename)  # read -> chunk -> embed -> store
+    try:
+        chunks = ingest_file(str(tmp_path), source=filename)  # read -> chunk -> embed -> store
+    except ValueError as err:  # our own clear message, e.g. "No readable text found..."
+        tmp_path.unlink(missing_ok=True)  # throw the temp file away
+        raise HTTPException(status_code=422, detail=str(err)) from err  # 422 = file can't be processed
+    except Exception as err:  # library errors, e.g. a damaged or password-protected file
+        tmp_path.unlink(missing_ok=True)
+        log.exception("Failed to read uploaded file %s", filename)  # details for you, in the terminal
+        raise HTTPException(
+            status_code=422,
+            detail="Could not read this file. It may be damaged or password-protected.",
+        ) from err
+
+    tmp_path.replace(save_path)  # success -> temp file becomes the real file (overwrites old version)
     return {"filename": filename, "chunks_stored": chunks}
 
 

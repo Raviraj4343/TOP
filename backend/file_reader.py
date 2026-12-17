@@ -1,3 +1,4 @@
+import io
 from pathlib import Path
 
 import pymupdf
@@ -11,7 +12,10 @@ ALLOWED_EXTENSIONS = (".pdf", ".txt", ".docx", ".pptx")
 def extract_pdf(pdf_path):
     # PDF: has real pages -> one dict per page
     pages = []
-    with pymupdf.open(pdf_path) as doc:
+    # Read the bytes into memory first (the file is closed right away), then parse from memory.
+    # Why: if parsing fails, Windows would otherwise keep the file locked and we couldn't delete it.
+    data = Path(pdf_path).read_bytes()
+    with pymupdf.open(stream=data, filetype="pdf") as doc:
         for page_num, page in enumerate(doc, start=1):
             text = page.get_text("text").strip()
             pages.append({"page": page_num, "text": text})
@@ -28,7 +32,8 @@ def extract_txt(txt_path):
 
 def extract_docx(docx_path):
     # DOCX: a list of paragraphs, no stored page numbers -> join them as "page 1"
-    doc = Document(docx_path)
+    # io.BytesIO = an in-memory "file" -> same no-lock reason as in extract_pdf
+    doc = Document(io.BytesIO(Path(docx_path).read_bytes()))
     text = "\n".join(p.text for p in doc.paragraphs)
     return [{"page": 1, "text": text.strip()}]
 
@@ -36,7 +41,7 @@ def extract_docx(docx_path):
 def extract_pptx(pptx_path):
     # PPTX: each SLIDE becomes one "page" -> the LLM can cite "slide 3" like a PDF page.
     # A slide is a set of "shapes" (text boxes, titles, tables, pictures...).
-    prs = Presentation(pptx_path)
+    prs = Presentation(io.BytesIO(Path(pptx_path).read_bytes()))  # in-memory, no file lock
     pages = []
     for slide_num, slide in enumerate(prs.slides, start=1):
         parts = []
