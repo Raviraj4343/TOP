@@ -46,6 +46,29 @@ body {
   gap: 8px;
 }
 
+/* Upload row: file picker + button + status text on one line */
+#upload-form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px;
+  margin-bottom: 16px;
+  background: white;
+  border: 1px dashed #bbb;
+  border-radius: 8px;
+}
+
+#upload-status {
+  font-size: 0.9rem;
+  color: #555;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
 #question {
   flex: 1;
   padding: 10px;
