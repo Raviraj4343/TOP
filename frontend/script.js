@@ -22,7 +22,36 @@ async function loadDocuments(selectName) {
   } catch (err) {
     console.error("Could not load documents:", err); // dropdown just stays at "All documents"
   }
+  updateDeleteButton(); // the selection may have changed
 }
+
+// ---------- Delete a document ----------
+const deleteButton = document.getElementById("delete-doc");
+
+// Delete only makes sense for ONE file, never for "All documents" (value "")
+function updateDeleteButton() {
+  deleteButton.disabled = docSelect.value === "";
+}
+docSelect.addEventListener("change", updateDeleteButton);
+
+deleteButton.addEventListener("click", async () => {
+  const name = docSelect.value;
+  if (!name) return;
+  // Deleting can't be undone -> ask first (confirm() returns true for OK, false for Cancel)
+  if (!confirm(`Delete "${name}"? You would need to upload it again to chat with it.`)) return;
+
+  deleteButton.disabled = true;
+  try {
+    // encodeURIComponent: names with spaces/# etc. become URL-safe ("my file.pdf" -> "my%20file.pdf")
+    const res = await fetch(`/documents/${encodeURIComponent(name)}`, { method: "DELETE" });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || `Server error ${res.status}`);
+    addMessage(`🗑️ Deleted ${data.deleted}`, "bot");
+  } catch (err) {
+    addMessage(`Could not delete: ${err.message}`, "bot");
+  }
+  loadDocuments(); // refresh the list; falls back to "All documents"
+});
 
 loadDocuments(); // fill the dropdown once when the page opens
 

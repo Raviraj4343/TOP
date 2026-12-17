@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 from file_reader import ALLOWED_EXTENSIONS
 from rag import answer, ingest_file
-from vector_store import list_sources
+from vector_store import delete_source, list_sources
 
 # Like `const app = express()` in Node.
 app = FastAPI(title="Chat with PDF")
@@ -38,6 +38,21 @@ def health():
 def documents():
     # File names the user can chat with -> the page will use this to fill a dropdown
     return {"documents": list_sources()}
+
+
+@app.delete("/documents/{name}")  # {name} = URL parameter, like "/documents/:name" in Express
+def delete_document(name: str):
+    if name not in list_sources():
+        raise HTTPException(status_code=404, detail=f"No document named '{name}'")
+
+    delete_source(name)  # 1) remove its chunks from ChromaDB
+
+    # 2) remove the original file from data/uploads.
+    # Path(name).name = bare file name only, so "../../x" can't delete files outside the folder.
+    # missing_ok=True -> no error if the file was already gone (like fs.rm(..., { force: true }))
+    (UPLOAD_DIR / Path(name).name).unlink(missing_ok=True)
+
+    return {"deleted": name}
 
 
 @app.post("/ask")

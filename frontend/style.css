@@ -71,6 +71,13 @@ body {
   font-size: 0.95rem;
 }
 
+#delete-doc {
+  margin-left: 6px;
+  padding: 6px 12px;
+  font-size: 0.9rem;
+  color: #b91c1c; /* red text = "careful, destructive action" */
+}
+
 #upload-status {
   font-size: 0.9rem;
   color: #555;
