@@ -13,32 +13,38 @@ def ingest_file(file_path, source):
     return len(chunks)  # handy to show the user how much was stored
 
 
-def retrieve(question, k=3):
+def retrieve(question, k=3, source=None):
     # R in RAG: question -> vector -> nearest k chunks from ChromaDB
+    # source=None -> all files, or a file name to search only that file
     q_vec = embed_texts([question])[0]
-    return search(q_vec, k=k)
+    return search(q_vec, k=k, source=source)
 
 
 def build_prompt(question, hits):
     # A in RAG: "augment" the question with the retrieved chunks.
     # Each chunk is labelled with its page so the LLM can cite it.
     # Label = file name + page, e.g. [Sample.pdf, page 1] or [notes.txt, page 1]
-    context = "\n\n".join(f"[{h['source']}, page {h['page']}]\n{h['text']}" for h in hits)
+    # (for .pptx the "page" number is really a slide number, so label it that way)
+    def label(h):
+        unit = "slide" if h["source"].lower().endswith(".pptx") else "page"
+        return f"[{h['source']}, {unit} {h['page']}]"
+
+    context = "\n\n".join(f"{label(h)}\n{h['text']}" for h in hits)
 
     # Clear rules stop the LLM from guessing (hallucinating) outside the documents.
     return (
         "Answer the question using ONLY the context below.\n"
         "If the answer is not in the context, say \"I don't know based on these documents.\"\n"
-        "Mention the source file you used (and the page number for PDFs).\n\n"
+        "Mention the source file you used (and the page number for PDFs, slide number for PPTX).\n\n"
         f"Context:\n{context}\n\n"
         f"Question: {question}\n"
         "Answer:"
     )
 
 
-def answer(question):
+def answer(question, source=None):
     # G in RAG: the full pipeline in 3 lines -> Retrieve, Augment, Generate
-    hits = retrieve(question)
+    hits = retrieve(question, source=source)
     prompt = build_prompt(question, hits)
     return ask_llm(prompt)
 

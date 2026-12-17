@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from file_reader import ALLOWED_EXTENSIONS
 from rag import answer, ingest_file
+from vector_store import list_sources
 
 # Like `const app = express()` in Node.
 app = FastAPI(title="Chat with PDF")
@@ -21,10 +22,11 @@ UPLOAD_DIR = Path(__file__).resolve().parent.parent / "data" / "uploads"
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 
-# Describes the JSON body we expect: {"question": "..."}
+# Describes the JSON body we expect: {"question": "...", "source": "notes.txt" (optional)}
 # FastAPI checks it for us and returns a 422 error if it's missing/wrong type.
 class AskRequest(BaseModel):
     question: str
+    source: str | None = None  # optional: None (or left out) = search ALL documents
 
 
 @app.get("/health")  # Like app.get("/health", (req, res) => ...)
@@ -32,11 +34,21 @@ def health():
     return {"status": "ok"}  # Returning a dict = res.json(...)
 
 
+@app.get("/documents")
+def documents():
+    # File names the user can chat with -> the page will use this to fill a dropdown
+    return {"documents": list_sources()}
+
+
 @app.post("/ask")
 def ask(req: AskRequest):
+    # Unknown file name -> 404 "Not Found" (client's fault) instead of a confusing answer
+    if req.source and req.source not in list_sources():
+        raise HTTPException(status_code=404, detail=f"No document named '{req.source}'")
+
     # req.question is already validated text -> run the full RAG pipeline
     try:
-        reply = answer(req.question)
+        reply = answer(req.question, source=req.source)
     except Exception as err:  # e.g. the LLM is busy (503), rate limit hit, no internet...
         # Full details go to the terminal for you; a short, friendly message goes to the user.
         log.exception("Failed to answer question: %s", err)
@@ -44,7 +56,7 @@ def ask(req: AskRequest):
             status_code=503,
             detail="The AI service is busy or unavailable right now. Please try again in a moment.",
         ) from err
-    return {"question": req.question, "answer": reply}
+    return {"question": req.question, "source": req.source, "answer": reply}
 
 
 @app.post("/upload")

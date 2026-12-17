@@ -35,9 +35,19 @@ def count():
     return _collection.count()
 
 
-def search(query_vector, k=3):
+def list_sources():
+    # All distinct file names stored, e.g. ["Sample.pdf", "notes.txt"]
+    # include=["metadatas"] -> fetch only the labels, not the text or the big vectors
+    metas = _collection.get(include=["metadatas"])["metadatas"]
+    return sorted({m["source"] for m in metas})  # {...} = a set -> removes duplicates
+
+
+def search(query_vector, k=3, source=None):
     # Find the k stored chunks whose vectors are NEAREST to the question's vector.
-    results = _collection.query(query_embeddings=[query_vector], n_results=k)
+    # source=None -> search ALL files; source="notes.txt" -> search only that file.
+    # where= works like a MongoDB filter: find({ source: "notes.txt" })
+    where = {"source": source} if source else None
+    results = _collection.query(query_embeddings=[query_vector], n_results=k, where=where)
 
     # Chroma can search many questions at once, so every field is a list of lists.
     # We asked ONE question, so we take item [0] of each.
@@ -53,12 +63,12 @@ def search(query_vector, k=3):
 
 
 if __name__ == "__main__":
-    from file_reader import extract_pages
+    from file_reader import extract_document
     from chunker import chunk_pages
     from embeddings import embed_texts
 
     pdf = "data/uploads/Sample.pdf"
-    chunks = chunk_pages(extract_pages(pdf))            # PDF -> pages -> chunks
+    chunks = chunk_pages(extract_document(pdf))         # file -> pages -> chunks
     vectors = embed_texts([c["text"] for c in chunks])  # chunks -> vectors
     add_chunks(chunks, vectors, source="Sample.pdf")    # vectors -> ChromaDB
 

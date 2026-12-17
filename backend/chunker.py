@@ -11,9 +11,9 @@ def chunk_pages(pages, size=500, overlap=100):
     return chunks
 
 if __name__ == "__main__":
-    from file_reader import extract_pages
+    from file_reader import extract_document
     
-    pages = extract_pages("data/uploads/Sample.pdf")
+    pages = extract_document("data/uploads/Sample.pdf")
     chunks = chunk_pages(pages)
     print("Chunks found:", len(chunks))
     print(chunks[0])

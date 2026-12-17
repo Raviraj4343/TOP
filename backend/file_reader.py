@@ -2,12 +2,13 @@ from pathlib import Path
 
 import pymupdf
 from docx import Document  # package name is "python-docx", but you import "docx"
+from pptx import Presentation  # package name is "python-pptx", but you import "pptx"
 
 # ONE list of allowed types, used by both main.py (/upload) and extract_document below.
-ALLOWED_EXTENSIONS = (".pdf", ".txt", ".docx")
+ALLOWED_EXTENSIONS = (".pdf", ".txt", ".docx", ".pptx")
 
 
-def extract_pages(pdf_path):
+def extract_pdf(pdf_path):
     # PDF: has real pages -> one dict per page
     pages = []
     with pymupdf.open(pdf_path) as doc:
@@ -32,16 +33,41 @@ def extract_docx(docx_path):
     return [{"page": 1, "text": text.strip()}]
 
 
+def extract_pptx(pptx_path):
+    # PPTX: each SLIDE becomes one "page" -> the LLM can cite "slide 3" like a PDF page.
+    # A slide is a set of "shapes" (text boxes, titles, tables, pictures...).
+    prs = Presentation(pptx_path)
+    pages = []
+    for slide_num, slide in enumerate(prs.slides, start=1):
+        parts = []
+        for shape in slide.shapes:
+            if shape.has_text_frame:  # titles, text boxes, bullet lists
+                parts.append(shape.text_frame.text)
+            elif shape.has_table:  # tables: one line per row, cells joined by " | "
+                for row in shape.table.rows:
+                    parts.append(" | ".join(cell.text for cell in row.cells))
+        # Speaker notes often hold the real explanation behind short bullet points
+        if slide.has_notes_slide:
+            parts.append(slide.notes_slide.notes_text_frame.text)
+
+        text = "\n".join(p for p in parts if p.strip()).strip()  # drop empty bits
+        if text:  # skip slides with no text at all (e.g. only a picture)
+            pages.append({"page": slide_num, "text": text})
+    return pages
+
+
 def extract_document(path):
     # Router: pick the right reader by file extension.
     # Every reader returns the SAME format: [{"page": ..., "text": ...}]
     ext = Path(path).suffix.lower()  # "Notes.DOCX" -> ".docx"
     if ext == ".pdf":
-        return extract_pages(path)
+        return extract_pdf(path)
     elif ext == ".txt":
         return extract_txt(path)
     elif ext == ".docx":
         return extract_docx(path)
+    elif ext == ".pptx":
+        return extract_pptx(path)
     else:
         raise ValueError(f"Unsupported file type: {ext}")  # like `throw new Error(...)` in JS
 
