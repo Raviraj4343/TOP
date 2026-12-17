@@ -30,8 +30,8 @@ form.addEventListener("submit", async (event) => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ question }),
     });
-    if (!res.ok) throw new Error(`Server error ${res.status}`);
-    const data = await res.json(); // { question, answer }
+    const data = await res.json(); // success: { question, answer } | error: { detail }
+    if (!res.ok) throw new Error(data.detail || `Server error ${res.status}`); // show server's message
     thinking.textContent = data.answer;
   } catch (err) {
     thinking.textContent = `Something went wrong: ${err.message}`;

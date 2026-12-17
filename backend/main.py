@@ -1,3 +1,4 @@
+import logging
 import shutil
 from pathlib import Path
 from typing import Annotated
@@ -11,6 +12,9 @@ from rag import answer, ingest_file
 
 # Like `const app = express()` in Node.
 app = FastAPI(title="Chat with PDF")
+
+# A logger prints errors in the server terminal (for YOU, the developer) -> like console.error
+log = logging.getLogger("uvicorn.error")
 
 # TOP/data/uploads -> create it if missing (Git doesn't keep empty folders)
 UPLOAD_DIR = Path(__file__).resolve().parent.parent / "data" / "uploads"
@@ -31,7 +35,16 @@ def health():
 @app.post("/ask")
 def ask(req: AskRequest):
     # req.question is already validated text -> run the full RAG pipeline
-    return {"question": req.question, "answer": answer(req.question)}
+    try:
+        reply = answer(req.question)
+    except Exception as err:  # e.g. the LLM is busy (503), rate limit hit, no internet...
+        # Full details go to the terminal for you; a short, friendly message goes to the user.
+        log.exception("Failed to answer question: %s", err)
+        raise HTTPException(  # 503 = "Service Unavailable": server-side, try again later
+            status_code=503,
+            detail="The AI service is busy or unavailable right now. Please try again in a moment.",
+        ) from err
+    return {"question": req.question, "answer": reply}
 
 
 @app.post("/upload")
