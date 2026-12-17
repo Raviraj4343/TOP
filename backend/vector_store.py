@@ -47,6 +47,22 @@ def list_sources():
     return sorted({m["source"] for m in metas})  # {...} = a set -> removes duplicates
 
 
+def get_page(page, source=None):
+    # ALL chunks of one page (or slide), looked up by metadata, NOT by meaning.
+    # Like MongoDB find({ page: 1, source: "Sample.pdf" }) -> no vectors involved.
+    if source:
+        where = {"$and": [{"page": page}, {"source": source}]}  # Chroma needs $and for 2 conditions
+    else:
+        where = {"page": page}
+    r = _collection.get(where=where, include=["documents", "metadatas"])
+    hits = [
+        {"text": d, "page": m["page"], "source": m["source"], "chunk": m["chunk"], "distance": 0.0}
+        for d, m in zip(r["documents"], r["metadatas"])
+    ]
+    # Chroma returns them in no fixed order -> sort so the page reads top to bottom
+    return sorted(hits, key=lambda h: (h["source"], h["chunk"]))  # lambda = small arrow function
+
+
 def search(query_vector, k=3, source=None):
     # Find the k stored chunks whose vectors are NEAREST to the question's vector.
     # source=None -> search ALL files; source="notes.txt" -> search only that file.
