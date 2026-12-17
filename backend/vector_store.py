@@ -30,6 +30,11 @@ def add_chunks(chunks, vectors, source):
     )
 
 
+def delete_source(source):
+    # Remove EVERY chunk of one file -> like MongoDB deleteMany({ source: "notes.txt" })
+    _collection.delete(where={"source": source})
+
+
 def count():
     # How many chunks are stored in total
     return _collection.count()

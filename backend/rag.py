@@ -2,13 +2,18 @@ from chunker import chunk_pages
 from embeddings import embed_texts
 from llm import ask_llm
 from file_reader import extract_document
-from vector_store import add_chunks, search
+from vector_store import add_chunks, delete_source, search
 
 
 def ingest_file(file_path, source):
-    # Steps 1-4 in one go: file (pdf/txt/docx) -> pages -> chunks -> vectors -> ChromaDB
+    # Steps 1-4 in one go: file (pdf/txt/docx/pptx) -> pages -> chunks -> vectors -> ChromaDB
     chunks = chunk_pages(extract_document(file_path))
     vectors = embed_texts([c["text"] for c in chunks])
+
+    # Re-upload of the same file name: remove the OLD version's chunks first,
+    # otherwise leftover chunks survive when the new version is shorter.
+    # Done AFTER reading + embedding succeeded, so a broken new file can't wipe the old one.
+    delete_source(source)
     add_chunks(chunks, vectors, source=source)
     return len(chunks)  # handy to show the user how much was stored
 
