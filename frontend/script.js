@@ -2,6 +2,29 @@
 const form = document.getElementById("ask-form");
 const input = document.getElementById("question");
 const messages = document.getElementById("messages");
+const docSelect = document.getElementById("doc-select");
+
+// ---------- Document dropdown ----------
+// Ask the server which files exist, then rebuild the <select> options.
+// selectName (optional) = pre-select that file, e.g. right after uploading it.
+async function loadDocuments(selectName) {
+  try {
+    const res = await fetch("/documents");
+    const data = await res.json(); // { documents: ["Sample.pdf", ...] }
+    const keep = selectName ?? docSelect.value; // ?? = "use the right side if left is null/undefined"
+
+    docSelect.length = 1; // remove all options except the first ("All documents")
+    for (const name of data.documents) {
+      docSelect.add(new Option(name, name)); // new Option(visible text, value)
+    }
+    // Restore the choice only if that file still exists; otherwise fall back to "All documents"
+    docSelect.value = data.documents.includes(keep) ? keep : "";
+  } catch (err) {
+    console.error("Could not load documents:", err); // dropdown just stays at "All documents"
+  }
+}
+
+loadDocuments(); // fill the dropdown once when the page opens
 
 // Add one chat bubble. textContent (not innerHTML) = safe: text is never run as HTML.
 function addMessage(text, who) {
@@ -28,7 +51,8 @@ form.addEventListener("submit", async (event) => {
     const res = await fetch("/ask", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question }),
+      // "" (All documents) -> null -> server searches every file
+      body: JSON.stringify({ question, source: docSelect.value || null }),
     });
     const data = await res.json(); // success: { question, answer } | error: { detail }
     if (!res.ok) throw new Error(data.detail || `Server error ${res.status}`); // show server's message
@@ -65,6 +89,7 @@ uploadForm.addEventListener("submit", async (event) => {
     if (!res.ok) throw new Error(data.detail || `Server error ${res.status}`); // e.g. our 400 message
     uploadStatus.textContent = `✅ ${data.filename}: ${data.chunks_stored} chunks stored`;
     uploadForm.reset(); // clear the file picker
+    loadDocuments(data.filename); // refresh dropdown + select the file just uploaded
   } catch (err) {
     uploadStatus.textContent = `❌ ${err.message}`;
   } finally {

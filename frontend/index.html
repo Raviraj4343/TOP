@@ -17,6 +17,14 @@
       <span id="upload-status"></span>
     </form>
 
+    <!-- Which document to chat with. Options are filled in by script.js from GET /documents -->
+    <label class="doc-picker">
+      Chat with:
+      <select id="doc-select">
+        <option value="">All documents</option>
+      </select>
+    </label>
+
     <!-- Messages (your questions + answers) get added here by script.js -->
     <div id="messages"></div>
 
