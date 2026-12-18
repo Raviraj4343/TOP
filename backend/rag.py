@@ -4,19 +4,19 @@ from chunker import chunk_pages
 from embeddings import embed_texts
 from llm import ask_llm
 from file_reader import extract_document
+from reranker import rerank
 from vector_store import add_chunks, delete_source, get_page, search
 
 # Finds "page 1", "Page 12", "slide 3", "page no. 2" in a question -> captures the number.
 # re = regular expressions, same idea as /\b(?:page|slide)\s*(\d+)/i in JavaScript.
 PAGE_PATTERN = re.compile(r"\b(?:page|slide)\s*(?:no\.?|number|#)?\s*(\d+)\b", re.IGNORECASE)
 
-# Chunks FURTHER than this from the question are treated as "not related" and dropped.
-# Measured on our data: on-topic questions scored ~0.5-1.4, off-topic ones 1.7+.
-# Lower = stricter (fewer, closer chunks); higher = looser. Re-check if you change the embedding model!
-MAX_DISTANCE = 1.5
-
-# How many chunks to fetch per question. Measured on Sample.pdf: the right chunk was in the
-# top 3 for 5/7 test questions, in the top 5 for 6/7 -> 5 catches more, MAX_DISTANCE trims extras.
+# Two-stage retrieval (measured on Sample.pdf, 7 test questions):
+#   1) vector search grabs CANDIDATES chunks quickly (the right one was sometimes only 12th)
+#   2) the re-ranker re-scores those and we keep the best TOP_K (right one became 1st in 7/7)
+# (We no longer drop chunks by distance: the right "cost" chunk had distance 1.66 and would
+#  have been thrown away before the re-ranker could rescue it.)
+CANDIDATES = 20
 TOP_K = 5
 
 NOT_FOUND = "I don't know based on these documents."
@@ -41,16 +41,11 @@ def ingest_file(file_path, source):
 
 
 def retrieve(question, k=TOP_K, source=None):
-    # R in RAG: question -> vector -> nearest k chunks from ChromaDB
-    # source=None -> all files, or a file name to search only that file
+    # R in RAG, in two stages. source=None -> all files, or a file name to search only that file
     q_vec = embed_texts([question])[0]
-    hits = search(q_vec, k=k, source=source)
-    # search() ALWAYS returns k chunks, even unrelated ones -> drop the far-away extras...
-    close = [h for h in hits if h["distance"] <= MAX_DISTANCE]  # like hits.filter(...) in JS
-    # ...but if NOTHING is close (greetings like "hi", or broad asks like "main points",
-    # which match the whole document but no single chunk), keep the best ones and let the
-    # LLM decide: it understands intent far better than a distance number.
-    return close or hits  # `a or b` = a if a is non-empty, else b (like `a.length ? a : b` in JS)
+    candidates = search(q_vec, k=CANDIDATES, source=source)  # 1) fast, rough short-list
+    return rerank(question, candidates)[:k]                  # 2) careful re-score, keep best k
+    # (Unrelated questions still get k chunks; the prompt rules make the LLM say "I don't know".)
 
 
 def build_prompt(question, hits):
