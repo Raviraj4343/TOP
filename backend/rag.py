@@ -15,6 +15,10 @@ PAGE_PATTERN = re.compile(r"\b(?:page|slide)\s*(?:no\.?|number|#)?\s*(\d+)\b", r
 # Lower = stricter (fewer, closer chunks); higher = looser. Re-check if you change the embedding model!
 MAX_DISTANCE = 1.5
 
+# How many chunks to fetch per question. Measured on Sample.pdf: the right chunk was in the
+# top 3 for 5/7 test questions, in the top 5 for 6/7 -> 5 catches more, MAX_DISTANCE trims extras.
+TOP_K = 5
+
 NOT_FOUND = "I don't know based on these documents."
 
 
@@ -36,7 +40,7 @@ def ingest_file(file_path, source):
     return len(chunks)  # handy to show the user how much was stored
 
 
-def retrieve(question, k=3, source=None):
+def retrieve(question, k=TOP_K, source=None):
     # R in RAG: question -> vector -> nearest k chunks from ChromaDB
     # source=None -> all files, or a file name to search only that file
     q_vec = embed_texts([question])[0]
@@ -63,7 +67,7 @@ def build_prompt(question, hits):
     # Clear rules stop the LLM from guessing (hallucinating) outside the documents.
     return (
         "Answer the question using ONLY the context below.\n"
-        f"If the answer is not in the context, say \"{NOT_FOUND}\"\n"
+        f"If the answer is not in the context, say exactly \"{NOT_FOUND}\" (no source needed).\n"
         "Exception: if the user only greets you or makes small talk (e.g. \"hi\", \"can we talk\"), "
         "reply briefly and kindly, and invite them to ask about their documents (no source needed).\n"
         "Mention the source file you used (and the page number for PDFs, slide number for PPTX).\n\n"
