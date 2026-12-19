@@ -19,6 +19,14 @@ def test_short_text_is_one_chunk():
     assert chunks[0]["text"] == "Hello world."
 
 
+def test_text_exactly_size_long_is_one_chunk():
+    # Edge case: exactly AT the limit -> 1 chunk (an off-by-one bug could make 2)
+    text = "a" * 100
+    chunks = chunk_pages(make_pages(text), size=100, overlap=20)
+    assert len(chunks) == 1
+    assert chunks[0]["text"] == text
+
+
 def test_empty_text_gives_no_chunks():
     # e.g. a blank or scanned page -> nothing to store
     assert chunk_pages(make_pages(""), size=100, overlap=20) == []
