@@ -1,7 +1,7 @@
 import logging
 import shutil
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.staticfiles import StaticFiles
@@ -24,9 +24,16 @@ UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 # Describes the JSON body we expect: {"question": "...", "source": "notes.txt" (optional)}
 # FastAPI checks it for us and returns a 422 error if it's missing/wrong type.
+class Turn(BaseModel):
+    # One earlier chat message: who said it + what was said
+    role: Literal["user", "assistant"]  # only these two words are accepted (else 422)
+    content: str
+
+
 class AskRequest(BaseModel):
     question: str
     source: str | None = None  # optional: None (or left out) = search ALL documents
+    history: list[Turn] = []  # optional: earlier messages, oldest first (empty = fresh chat)
 
 
 @app.get("/health")  # Like app.get("/health", (req, res) => ...)
@@ -63,7 +70,9 @@ def ask(req: AskRequest):
 
     # req.question is already validated text -> run the full RAG pipeline
     try:
-        reply = answer(req.question, source=req.source)
+        # model_dump() turns each Turn object into a plain dict: {"role": ..., "content": ...}
+        history = [t.model_dump() for t in req.history]
+        reply = answer(req.question, source=req.source, history=history)
     except Exception as err:  # e.g. the LLM is busy (503), rate limit hit, no internet...
         # Full details go to the terminal for you; a short, friendly message goes to the user.
         log.exception("Failed to answer question: %s", err)

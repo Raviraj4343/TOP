@@ -32,7 +32,12 @@ const deleteButton = document.getElementById("delete-doc");
 function updateDeleteButton() {
   deleteButton.disabled = docSelect.value === "";
 }
-docSelect.addEventListener("change", updateDeleteButton);
+docSelect.addEventListener("change", () => {
+  updateDeleteButton();
+  // New document = new topic: forget the old conversation so "it" can't point at the wrong file
+  history = [];
+  addMessage(`Now chatting with: ${docSelect.value || "All documents"} (new conversation)`, "bot");
+});
 
 deleteButton.addEventListener("click", async () => {
   const name = docSelect.value;
@@ -65,6 +70,10 @@ function addMessage(text, who) {
   return div;
 }
 
+// Chat memory: earlier messages of THIS conversation, oldest first.
+// Only lives in the page -> refreshing the page starts a fresh chat.
+let history = []; // [{ role: "user" | "assistant", content: "..." }]
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault(); // stop the form's default full-page reload
 
@@ -81,11 +90,14 @@ form.addEventListener("submit", async (event) => {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       // "" (All documents) -> null -> server searches every file
-      body: JSON.stringify({ question, source: docSelect.value || null }),
+      // history.slice(-6) = only the last 6 messages (the server uses no more than that anyway)
+      body: JSON.stringify({ question, source: docSelect.value || null, history: history.slice(-6) }),
     });
     const data = await res.json(); // success: { question, answer } | error: { detail }
     if (!res.ok) throw new Error(data.detail || `Server error ${res.status}`); // show server's message
     thinking.textContent = data.answer;
+    // Remember this exchange ONLY when it worked (error messages aren't useful context)
+    history.push({ role: "user", content: question }, { role: "assistant", content: data.answer });
   } catch (err) {
     thinking.textContent = `Something went wrong: ${err.message}`;
   }
