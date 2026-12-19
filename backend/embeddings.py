@@ -1,12 +1,14 @@
 from sentence_transformers import SentenceTransformer
 
+import config
+
 # A small, fast model that turns any text into 384 numbers (a "meaning fingerprint").
 # It is downloaded once from Hugging Face on first use, then cached on your PC.
-MODEL_NAME = "all-MiniLM-L6-v2"
+# Which model: see EMBEDDING_MODEL in config.py.
 
 # Load the model ONCE when this file is imported (slow, ~seconds), then reuse it.
 # Like connecting to MongoDB once at server start, not on every request.
-_model = SentenceTransformer(MODEL_NAME)
+_model = SentenceTransformer(config.EMBEDDING_MODEL)
 
 
 def embed_texts(texts):

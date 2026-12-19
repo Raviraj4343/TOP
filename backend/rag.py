@@ -1,5 +1,6 @@
 import re
 
+import config
 from chunker import chunk_pages
 from embeddings import embed_texts
 from llm import ask_llm
@@ -10,14 +11,6 @@ from vector_store import add_chunks, delete_source, get_page, search
 # Finds "page 1", "Page 12", "slide 3", "page no. 2" in a question -> captures the number.
 # re = regular expressions, same idea as /\b(?:page|slide)\s*(\d+)/i in JavaScript.
 PAGE_PATTERN = re.compile(r"\b(?:page|slide)\s*(?:no\.?|number|#)?\s*(\d+)\b", re.IGNORECASE)
-
-# Two-stage retrieval (measured on Sample.pdf, 7 test questions):
-#   1) vector search grabs CANDIDATES chunks quickly (the right one was sometimes only 12th)
-#   2) the re-ranker re-scores those and we keep the best TOP_K (right one became 1st in 7/7)
-# (We no longer drop chunks by distance: the right "cost" chunk had distance 1.66 and would
-#  have been thrown away before the re-ranker could rescue it.)
-CANDIDATES = 20
-TOP_K = 5
 
 NOT_FOUND = "I don't know based on these documents."
 
@@ -40,25 +33,24 @@ def ingest_file(file_path, source):
     return len(chunks)  # handy to show the user how much was stored
 
 
-def retrieve(question, k=TOP_K, source=None):
-    # R in RAG, in two stages. source=None -> all files, or a file name to search only that file
+def retrieve(question, k=config.TOP_K, source=None):
+    # R in RAG, in two stages (sizes + why: see "Retrieval" in config.py).
+    # source=None -> all files, or a file name to search only that file.
+    # (We don't drop chunks by distance: the right "cost" chunk had distance 1.66 and would
+    #  have been thrown away before the re-ranker could rescue it.)
     q_vec = embed_texts([question])[0]
-    candidates = search(q_vec, k=CANDIDATES, source=source)  # 1) fast, rough short-list
+    candidates = search(q_vec, k=config.CANDIDATES, source=source)  # 1) fast, rough short-list
     return rerank(question, candidates)[:k]                  # 2) careful re-score, keep best k
     # (Unrelated questions still get k chunks; the prompt rules make the LLM say "I don't know".)
 
 
-# Chat memory: how many earlier messages to use, and max characters kept per message
-# (old answers can be long; trimming keeps the prompt small -> fewer tokens, faster)
-MAX_HISTORY = 6
-MAX_TURN_CHARS = 500
-
-
 def format_history(history):
     # [{"role": "user", "content": "..."}, ...] -> "User: ...\nAssistant: ..." (last few only)
-    recent = history[-MAX_HISTORY:]  # negative slice = "the last 6", like arr.slice(-6) in JS
+    # How many / how long: MAX_HISTORY and MAX_TURN_CHARS in config.py
+    # (old answers can be long; trimming keeps the prompt small -> fewer tokens, faster)
+    recent = history[-config.MAX_HISTORY:]  # negative slice = "the last 6", like arr.slice(-6) in JS
     return "\n".join(
-        f"{'User' if t['role'] == 'user' else 'Assistant'}: {t['content'][:MAX_TURN_CHARS]}"
+        f"{'User' if t['role'] == 'user' else 'Assistant'}: {t['content'][:config.MAX_TURN_CHARS]}"
         for t in recent
     )
 

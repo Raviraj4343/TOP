@@ -1,16 +1,18 @@
 import os
-from pathlib import Path
 
 from dotenv import load_dotenv
 from groq import Groq
 
+import config
+
 # Load secrets from TOP/.env into environment variables (like the dotenv package in Node).
-load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+load_dotenv(config.ENV_FILE)
 
 # Groq (free tier): runs open models on very fast custom chips.
 # Its library already knows Groq's URL, so we only hand it the API key.
-MODEL = "openai/gpt-oss-20b"
-_client = Groq(api_key=os.environ["TOP_API_KEY"])
+# Model + key name: see LLM_MODEL and LLM_API_KEY_NAME in config.py.
+MODEL = config.LLM_MODEL
+_client = Groq(api_key=os.environ[config.LLM_API_KEY_NAME])
 
 
 def ask_llm(prompt):

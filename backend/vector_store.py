@@ -1,15 +1,10 @@
-from pathlib import Path
-
 import chromadb
 
-# Build an absolute path to TOP/data/chroma_db, based on where THIS file lives.
-# (__file__ = backend/vector_store.py -> parent = backend -> parent = TOP)
-# This works no matter which folder you run the command from.
-DB_PATH = Path(__file__).resolve().parent.parent / "data" / "chroma_db"
+import config
 
-# PersistentClient saves everything to disk, so data survives restarts.
+# PersistentClient saves everything to disk (folder: DB_PATH in config.py), so data survives restarts.
 # Like MongoDB: client = the server connection, collection = a table/collection.
-_client = chromadb.PersistentClient(path=str(DB_PATH))
+_client = chromadb.PersistentClient(path=str(config.DB_PATH))
 _collection = _client.get_or_create_collection("pdf_chunks")
 
 

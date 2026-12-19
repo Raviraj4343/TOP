@@ -7,6 +7,7 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+import config
 from file_reader import ALLOWED_EXTENSIONS
 from rag import answer, ingest_file
 from vector_store import delete_source, list_sources
@@ -18,7 +19,7 @@ app = FastAPI(title="Chat with PDF")
 log = logging.getLogger("uvicorn.error")
 
 # TOP/data/uploads -> create it if missing (Git doesn't keep empty folders)
-UPLOAD_DIR = Path(__file__).resolve().parent.parent / "data" / "uploads"
+UPLOAD_DIR = config.UPLOAD_DIR
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 
@@ -121,5 +122,4 @@ def upload(file: Annotated[UploadFile, File()]):  # like multer's upload.single(
 # Serve the chat page (TOP/frontend) at "/" -> like app.use(express.static("frontend")).
 # html=True makes "/" return index.html. Keep this LAST: it catches every URL,
 # so routes defined above (/ask, /upload, /health) must be matched first.
-FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
-app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
+app.mount("/", StaticFiles(directory=config.FRONTEND_DIR, html=True), name="frontend")

@@ -1,13 +1,15 @@
 from sentence_transformers import CrossEncoder
 
+import config
+
 # A "cross-encoder" reads the question AND a chunk TOGETHER and scores how well the chunk
 # answers it. Much more accurate than comparing two separate vectors, but slower, so we only
 # use it on a short-list (~20 chunks), never on the whole database.
 # Downloaded once from Hugging Face on first use (~90 MB), then cached on your PC.
-MODEL_NAME = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+# Which model: see RERANKER_MODEL in config.py.
 
 # Load ONCE when the file is imported (slow), then reuse -> same idea as in embeddings.py
-_model = CrossEncoder(MODEL_NAME)
+_model = CrossEncoder(config.RERANKER_MODEL)
 
 
 def rerank(question, hits):

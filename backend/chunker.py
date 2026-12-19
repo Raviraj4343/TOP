@@ -1,3 +1,5 @@
+import config
+
 # Where we prefer to cut, best first: paragraph break, line break, end of sentence, space.
 SEPARATORS = ["\n\n", "\n", ". ", " "]
 
@@ -13,8 +15,9 @@ def _find_cut(text, start, end):
     return end  # no good spot (e.g. one giant word/URL) -> fall back to a hard cut
 
 
-def chunk_pages(pages, size=500, overlap=100):
+def chunk_pages(pages, size=config.CHUNK_SIZE, overlap=config.CHUNK_OVERLAP):
     # size = max characters per chunk; overlap = roughly how much the next chunk repeats.
+    # (Defaults come from config.py; a caller can still pass other values, e.g. in a test.)
     # Same output format as before: [{"page": 1, "chunk": 0, "text": "..."}]
     chunks = []
     for page in pages:
